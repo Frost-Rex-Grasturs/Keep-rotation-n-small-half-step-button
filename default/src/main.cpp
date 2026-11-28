@@ -108,7 +108,13 @@ class $modify(KeepRotEditorUI, EditorUI) {
     void onCustomMoveStep(CCObject* sender) {
         if (auto node = static_cast<CCNode*>(sender)) {
             if (auto val = static_cast<StepOffsetObj*>(node->getUserObject("step-offset"_spr))) {
-                this->moveObjectCall(val->m_offset);
+                if (m_selectedObject) {
+                    this->moveObject(m_selectedObject, val->m_offset);
+                } else if (m_selectedObjects) {
+                    for (auto obj : CCArrayExt<GameObject*>(m_selectedObjects)) {
+                        this->moveObject(obj, val->m_offset);
+                    }
+                }
             }
         }
     }
