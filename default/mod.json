@@ -1,16 +1,16 @@
 {
-	"geode": "{{ geode }}",
+	"geode": "6.0.0",
 	"gd": {
 		"win": "2.2091",
 		"android": "2.2091",
 		"mac": "2.2091",
 		"ios": "2.2091"
 	},
-	"id": "{{ id }}",
-	"name": "{{ name }}",
-	"version": "{{ version }}",
-	"developer": "{{ developer }}",
-	"description": "{{ description }}",
+	"id": "frost-rex.keep-rotation",
+	"name": "Keep Rotation & Half Step",
+	"version": "v1.0.0",
+	"developer": "Frost-Rex-Grasturs",
+	"description": "Keeps the object's original rotation angle displayed when reselected and adds small/half step move buttons to the editor.",
 	"dependencies": {
 		"geode.node-ids": ">=v1.23.3"
 	}
