@@ -1,117 +1,104 @@
-{%- if comments -%}
-/**
- * Include the Geode headers.
- */
-{% endif -%}
 #include <Geode/Geode.hpp>
-{% if comments %}
-/**
- * Brings cocos2d and all Geode namespaces to the current scope.
- */
-{%- endif %}
+#include <Geode/modify/EditorUI.hpp>
+#include <Geode/modify/GJRotationControl.hpp>
+
 using namespace geode::prelude;
-{% if comments %}
-/**
- * `$modify` lets you extend and modify GD's classes.
- * To hook a function in Geode, simply $modify the class
- * and write a new function definition with the signature of
- * the function you want to hook.
- *
- * Here we use the overloaded `$modify` macro to set our own class name,
- * so that we can use it for button callbacks.
- *
- * Notice the header being included, you *must* include the header for
- * the class you are modifying, or you will get a compile error.
- *
- * Another way you could do this is like this:
- *
- * struct MyMenuLayer : Modify<MyMenuLayer, MenuLayer> {};
- */
-{%- endif %}
-#include <Geode/modify/MenuLayer.hpp>
-class $modify(MyMenuLayer, MenuLayer) {
-{%- if comments %}
-	/**
-	 * Typically classes in GD are initialized using the `init` function, (though not always!),
-	 * so here we use it to add our own button to the bottom menu.
-	 *
-	 * Note that for all hooks, your signature has to *match exactly*,
-	 * `void init()` would not place a hook!
-	*/
-{%- endif %}
-	bool init() {
-{%- if comments %}
-		/**
-		 * We call the original init function so that the
-		 * original class is properly initialized.
-		 */
-{%- endif %}
-		if (!MenuLayer::init()) {
-			return false;
-		}
-{% if comments %}
-		/**
-		 * You can use methods from the `geode::log` namespace to log messages to the console,
-		 * being useful for debugging and such. See this page for more info about logging:
-		 * https://docs.geode-sdk.org/tutorials/logging
-		*/
-{%- endif %}
-		log::debug("Hello from my MenuLayer::init hook! This layer has {} children.", this->getChildrenCount());
-{% if comments %}
-		/**
-		 * See this page for more info about buttons
-		 * https://docs.geode-sdk.org/tutorials/buttons
-		*/
-{%- endif %}
-		auto myButton = CCMenuItemSpriteExtra::create(
-			CCSprite::createWithSpriteFrameName("GJ_likeBtn_001.png"),
-			this,
-{%- if comments %}
-			/**
-			 * Here we use the name we set earlier for our modify class.
-			*/
-{%- endif %}
-			menu_selector(MyMenuLayer::onMyButton)
-		);
-{% if comments %}
-		/**
-		 * Here we access the `bottom-menu` node by its ID, and add our button to it.
-		 * Node IDs are a Geode feature, see this page for more info about it:
-		 * https://docs.geode-sdk.org/tutorials/nodetree
-		*/
-{%- endif %}
-		auto menu = this->getChildByID("bottom-menu");
-		menu->addChild(myButton);
-{% if comments %}
-		/**
-		 * The `_spr` string literal operator just prefixes the string with
-		 * your mod id followed by a slash. This is good practice for setting your own node ids.
-		*/
-{%- endif %}
-		myButton->setID("my-button"_spr);
-{% if comments %}
-		/**
-		 * We update the layout of the menu to ensure that our button is properly placed.
-		 * This is yet another Geode feature, see this page for more info about it:
-		 * https://docs.geode-sdk.org/tutorials/layouts
-		*/
-{%- endif %}
-		menu->updateLayout();
-{% if comments %}
-		/**
-		 * We return `true` to indicate that the class was properly initialized.
-		 */
-{%- endif %}
-		return true;
-	}
-{% if comments %}
-	/**
-	 * This is the callback function for the button we created earlier.
-	 * The signature for button callbacks must always be the same,
-	 * return type `void` and taking a `CCObject*`.
-	*/
-{%- endif %}
-	void onMyButton(CCObject*) {
-		FLAlertLayer::create("Geode", "Hello from my custom mod!", "OK")->show();
-	}
+
+static float s_baseRotation = 0.0f;
+
+class $modify(KeepRotControl, GJRotationControl) {
+    struct Fields {
+        CCLabelBMFont* m_angleLabel = nullptr;
+    };
+
+    bool init() {
+        if (!GJRotationControl::init()) return false;
+
+        auto label = CCLabelBMFont::create("0 deg", "bigFont.fnt");
+        label->setScale(0.35f);
+        label->setPosition({0.f, 48.f});
+        label->setID("rotation-angle-label"_spr);
+        this->addChild(label);
+        m_fields->m_angleLabel = label;
+
+        return true;
+    }
+
+    void setAngle(float angle) {
+        GJRotationControl::setAngle(angle);
+        if (m_fields->m_angleLabel) {
+            float totalAngle = std::fmod(s_baseRotation + angle, 360.0f);
+            if (totalAngle < 0.0f) totalAngle += 360.0f;
+            m_fields->m_angleLabel->setString(fmt::format("{:.1f} deg", totalAngle).c_str());
+        }
+    }
+};
+
+class $modify(KeepRotEditorUI, EditorUI) {
+    void updateRotationDisplay() {
+        float rot = 0.0f;
+        if (m_selectedObject) {
+            rot = m_selectedObject->getRotation();
+        } else if (m_selectedObjects && m_selectedObjects->count() > 0) {
+            if (auto firstObj = static_cast<GameObject*>(m_selectedObjects->objectAtIndex(0))) {
+                rot = firstObj->getRotation();
+            }
+        }
+
+        s_baseRotation = std::fmod(rot, 360.0f);
+        if (s_baseRotation < 0.0f) s_baseRotation += 360.0f;
+
+        if (m_rotationControl) {
+            m_rotationControl->setAngle(0.0f);
+        }
+    }
+
+    void selectObject(GameObject* obj, bool filter) {
+        EditorUI::selectObject(obj, filter);
+        updateRotationDisplay();
+    }
+
+    void selectObjects(CCArray* objs, bool filter) {
+        EditorUI::selectObjects(objs, filter);
+        updateRotationDisplay();
+    }
+
+    void createMoveMenu() {
+        EditorUI::createMoveMenu();
+
+        auto createStepBtn = [&](const char* text, CCPoint offset, const char* id) {
+            auto spr = ButtonSprite::create(text, 24, true, "bigFont.fnt", "GJ_button_04.png", 24.f, 0.45f);
+            spr->setScale(0.65f);
+            auto btn = CCMenuItemSpriteExtra::create(
+                spr,
+                this,
+                menu_selector(KeepRotEditorUI::onCustomMoveStep)
+            );
+            btn->setID(id);
+            btn->setUserObject("step-offset"_spr, CCPointValue::create(offset));
+            return btn;
+        };
+
+        // Add Small Step (1 unit) and Half Step (15 units) move buttons
+        if (auto menu = this->getChildByID("move-buttons-menu")) {
+            menu->addChild(createStepBtn("S-Up", {0.f, 1.f}, "small-step-up"_spr));
+            menu->addChild(createStepBtn("S-Dn", {0.f, -1.f}, "small-step-down"_spr));
+            menu->addChild(createStepBtn("S-Lt", {-1.f, 0.f}, "small-step-left"_spr));
+            menu->addChild(createStepBtn("S-Rt", {1.f, 0.f}, "small-step-right"_spr));
+
+            menu->addChild(createStepBtn("H-Up", {0.f, 15.f}, "half-step-up"_spr));
+            menu->addChild(createStepBtn("H-Dn", {0.f, -15.f}, "half-step-down"_spr));
+            menu->addChild(createStepBtn("H-Lt", {-15.f, 0.f}, "half-step-left"_spr));
+            menu->addChild(createStepBtn("H-Rt", {15.f, 0.f}, "half-step-right"_spr));
+            menu->updateLayout();
+        }
+    }
+
+    void onCustomMoveStep(CCObject* sender) {
+        if (auto node = static_cast<CCNode*>(sender)) {
+            if (auto val = static_cast<CCPointValue*>(node->getUserObject("step-offset"_spr))) {
+                this->moveObjectCall(val->getValue());
+            }
+        }
+    }
 };
