@@ -6,6 +6,17 @@ using namespace geode::prelude;
 
 static float s_baseRotation = 0.0f;
 
+class StepOffsetObj : public CCObject {
+public:
+    CCPoint m_offset;
+    static StepOffsetObj* create(CCPoint offset) {
+        auto ret = new StepOffsetObj();
+        ret->m_offset = offset;
+        ret->autorelease();
+        return ret;
+    }
+};
+
 class $modify(KeepRotControl, GJRotationControl) {
     struct Fields {
         CCLabelBMFont* m_angleLabel = nullptr;
@@ -14,7 +25,7 @@ class $modify(KeepRotControl, GJRotationControl) {
     bool init() {
         if (!GJRotationControl::init()) return false;
 
-        auto label = CCLabelBMFont::create("0 deg", "bigFont.fnt");
+        auto label = CCLabelBMFont::create("0.0 deg", "bigFont.fnt");
         label->setScale(0.35f);
         label->setPosition({0.f, 48.f});
         label->setID("rotation-angle-label"_spr);
@@ -75,7 +86,7 @@ class $modify(KeepRotEditorUI, EditorUI) {
                 menu_selector(KeepRotEditorUI::onCustomMoveStep)
             );
             btn->setID(id);
-            btn->setUserObject("step-offset"_spr, CCPointValue::create(offset));
+            btn->setUserObject("step-offset"_spr, StepOffsetObj::create(offset));
             return btn;
         };
 
@@ -96,8 +107,8 @@ class $modify(KeepRotEditorUI, EditorUI) {
 
     void onCustomMoveStep(CCObject* sender) {
         if (auto node = static_cast<CCNode*>(sender)) {
-            if (auto val = static_cast<CCPointValue*>(node->getUserObject("step-offset"_spr))) {
-                this->moveObjectCall(val->getValue());
+            if (auto val = static_cast<StepOffsetObj*>(node->getUserObject("step-offset"_spr))) {
+                this->moveObjectCall(val->m_offset);
             }
         }
     }
